@@ -1,5 +1,3 @@
-# Prepare Openshift cluster to run testsuite guide
-
 Requirements:
 
 | Command | Source |
