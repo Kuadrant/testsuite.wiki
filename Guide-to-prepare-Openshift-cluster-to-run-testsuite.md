@@ -71,6 +71,8 @@ spec:
   values:
      pilot:
       autoscaleMin: 2
+    global:
+      hub: gcr.io/istio-release
 EOF
 ```
 7. Wait until the "default" istio is healthy.
