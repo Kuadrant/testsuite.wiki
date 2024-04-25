@@ -134,7 +134,6 @@ spec:
   name: kuadrant-operator
   source: kuadrant-upstream
   sourceNamespace: openshift-marketplace
-  startingCSV: kuadrant-operator.v0.0.0
 EOF
 ```
 5. Wait for installation to be complete.
