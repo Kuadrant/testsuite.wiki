@@ -9,17 +9,17 @@ Requirements:
 | testsuite tools | https://github.com/3scale-qe/tools |
 
 
-## Step 0 Log in to openshift cluster and prepare working directory
+## Step 0 Log in to the openshift cluster and prepare working directory
 
-Use `oc` command to log in to target Openshift cluster.
+Use `oc` command to log in to target the Openshift cluster.
 
 
 ## Step 1 Istio deployment: Sail operator
 
-Due to a Sail operator being in heavy development with often changing API a specific version of Sail operator must be used (nigthly version 18.1.2024). A manual approval strategy is needed to prevent automatic update.
+Due to a Sail operator being in heavy development with often changing API a specific version of Sail operator must be used (nightly version 18.1.2024). A manual approval strategy is needed to prevent automatic updates.
 
 
-0. Upload Subscription object which defines the Sail operator with frozen version.
+0. Upload Subscription object which defines the Sail operator with a frozen version.
 ```bash
 oc create -n "openshift-operators" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -35,11 +35,11 @@ spec:
   startingCSV: sailoperator.v3.0.0-nightly-2024-01-18
 EOF
 ```
-1. Wait for subscription to create InstallPlan.
+1. Wait for the subscription to create InstallPlan.
 ```bash
 oc wait -n "openshift-operators" subscriptions/sailoperator --for=jsonpath='{.status.installPlanRef.name}'
 ```
-2. Save name of the InstallPlan to bash variable "ISTIO_PLAN".
+2. Save the name of the InstallPlan to bash variable "ISTIO_PLAN".
 ```bash
 ISTIO_PLAN=$(oc get -n "openshift-operators" subscriptions/sailoperator -o "jsonpath={.status.installPlanRef.name}")
 ```
@@ -47,11 +47,11 @@ ISTIO_PLAN=$(oc get -n "openshift-operators" subscriptions/sailoperator -o "json
 ```bash
 oc patch -n "openshift-operators" --type=json InstallPlan/$ISTIO_PLAN -p '[{"op": "replace", "path": "/spec/approved", "value": true}]'
 ```
-4. Wait for installation to finish.
+4. Wait for the installation to finish.
 ```bash
 oc wait -n "openshift-operators" InstallPlan/$ISTIO_PLAN --for=condition=Installed=True
 ```
-5. Create new project with name "istio-system".
+5. Create a new project with the name "istio-system".
 ```bash
 `oc new-project "istio-system"`
 ```
@@ -79,17 +79,39 @@ EOF
 ```bash
 oc wait -n "istio-system" istio/default --for=condition=Ready=True
 ```
-8. Install aditional CRD for Gateway API objects. For more information visit: https://gateway-api.sigs.k8s.io/guides/#installing-gateway-api
+8. Install additional CRD for Gateway API objects. For more information visit: https://gateway-api.sigs.k8s.io/guides/#installing-gateway-api
 ```bash
 oc apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.0.0/standard-install.yaml
 ```
 
+### Enable tracing for Istio
+
+1. Configure tracing for istio/default to use Jager.
+```bash
+oc patch -n istio-system istio/default --type=merge -p '{"spec": {"values": {"meshConfig":{"defaultConfig":{"tracing":{}},"enableTracing":true},"global":{"proxy":{"logLevel": "info"}}}}}'
+oc patch -n istio-system istio/default --type=json -p '[{"op": "add", "path": "/spec/values/meshConfig/extensionProviders/-", "value": {"name": "jaeger-otlp","opentelemetry":{"service":"jaeger-collector.tools.svc.cluster.local","port":4317}}}]'
+```
+2. Enable tracing.
+```bash
+oc apply -f - <<EOF
+apiVersion: telemetry.istio.io/v1alpha1
+kind: Telemetry
+metadata:
+  name: mesh-default
+  namespace: istio-system
+spec:
+  tracing:
+  - providers:
+    - name: jaeger-otlp
+    randomSamplingPercentage: 100
+EOF
+```
 
 ## Step 2 Kuadrant deployment: OperatorGroup and Kuadrant operator
 
-In this step the Kuadrant operator will be installed.
+In this step, the Kuadrant operator will be installed.
 
-0. Create new project for OperatorGroup and where all cluster-wide operators should be installed.
+0. Create a new project for OperatorGroup and where all cluster-wide operators should be installed.
 ```bash
 oc new-project "global-operators"
 ```
@@ -105,7 +127,7 @@ spec:
   upgradeStrategy: Default
 EOF
 ```
-2. Create new Kuadrant operator source to control Kuadrant version. You can choose image you want to use by editing following command:
+2. Create a new Kuadrant operator source to control Kuadrant version. You can choose image you want to use by editing following command:
 ```bash
 oc create -n "openshift-marketplace" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -117,11 +139,11 @@ spec:
   sourceType: grpc
 EOF
 ```
-3. Wait for catalog source to be ready.
+3. Wait for the catalog source to be ready.
 ```bash
 oc wait -n "openshift-marketplace" Catalogsource/kuadrant-upstream --for=jsonpath='{.status.connectionState.lastObservedState}'=READY
 ```
-4. Upload Subscription object that will install Kuadrant operator.
+4. Upload the Subscription object that will install the Kuadrant operator.
 ```bash
 oc create -n "global-operators" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -136,11 +158,11 @@ spec:
   sourceNamespace: openshift-marketplace
 EOF
 ```
-5. Wait for installation to be complete.
+5. Wait for the installation to be complete.
 ```bash
 oc wait -n "global-operators" subscriptions/kuadrant-operator --for=jsonpath='{.status.installPlanRef.name}' && KUADRANT_PLAN=$(oc get -n "global-operators" subscriptions/kuadrant-operator -o "jsonpath={.status.installPlanRef.name}") && oc wait -n "global-operators" InstallPlan/$KUADRANT_PLAN --for=condition=Installed=True
 ```
-5. Create new project for Kuadrant CR.
+5. Create a new project for Kuadrant CR.
 ```bash
 oc new-project "kuadrant-system"
 ```
@@ -163,13 +185,13 @@ oc wait -n "kuadrant-system" kuadrant/kuadrant-sample --for=condition=Ready=True
 
 ## Step 3 Testsuite tools
 
-In this step the supporitng software tools will be instaled. 
+In this step, the supporting software tools will be installed. 
 
-0. Clone Github repository and enter the cloned directory.
+0. Clone the Github repository and enter the cloned directory.
 ```bash
 git clone https://github.com/3scale-qe/tools /tmp/tools && cd /tmp/tools
 ```
-1. Create project where tools will be deployed.
+1. Create a project where tools will be deployed.
 ```bash
 oc new-project "tools"
 ```
@@ -182,12 +204,12 @@ NAMESPACE=tools ./base/rhsso/deploy-rhsso.sh
 
 ## Step 4 Testuite run
 
-In this step the Openshift namespaces will hold object required for testing Kuadrant and run the testuiste.
+In this step, the Openshift namespaces will hold the object required for testing Kuadrant and run the testuiste.
 
 0. Create default projects where test objects are created.
 ```bash
 oc new-project "kuadrant"
 oc new-project "kuadrant2"
 ```
-1. Run `make test` in root of testsuite repository.
+1. Run `make test` in the root of testsuite repository.
 
