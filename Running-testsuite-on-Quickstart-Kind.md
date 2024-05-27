@@ -1,5 +1,3 @@
-# Running testsuite on Quickstart/Kind
-
 These are the minimal steps required to execute kuadrant tests on top of local quickstart deployment.
 
 ## Prerequisites
@@ -36,5 +34,6 @@ sudo docker run \
     -e KUADRANT_DEFAULT_EXPOSER=kind \
     -e KUADRANT_CONTROL_PLANE__MANAGEDZONE=dev-mz \
     -e KUADRANT_CONTROL_PLANE__ISSUER__NAME=kuadrant-operator-glbc-ca \
-    quay.io/kuadrant/testsuite:latest
+    quay.io/kuadrant/testsuite:latest \
+    kuadrant
 ```
