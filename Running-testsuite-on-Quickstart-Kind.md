@@ -3,7 +3,9 @@ These are the minimal steps required to execute kuadrant tests on top of local q
 ## Prerequisites
 
 * https://docs.kuadrant.io/0.7.0/getting-started-single-cluster/
-* AWS Hosted zone configured for the tests needs to have TTL of 1, even for negative caching
+* AWS Hosted zone SOA record needs to have TTL of 1, even for negative caching
+  * Example record value: `hostmaster.amazon.com. 1 7200 900 1209600 1`
+     * Last value (the 1) is for negative caching
   * This is to ensure that the changes are propagated as quickly as possible and there is less waiting
   * Negative caching TTL of 1 is also required for the same reason
 
