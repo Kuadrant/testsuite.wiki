@@ -9,7 +9,7 @@ Requirements:
 | testsuite tools | https://github.com/3scale-qe/tools |
 
 
-## Step 0 Log in to the openshift cluster and prepare working directory
+## Step 0 Log in to the Openshift cluster and prepare working directory
 
 Use `oc` command to log in to target the Openshift cluster.
 
@@ -35,19 +35,11 @@ spec:
   sourceNamespace: openshift-marketplace
 EOF
 ```
-2. Wait for the subscription to create InstallPlan.
+2. Wait for installation to finish.
 ```bash
-oc wait -n "istio-system" subscriptions/sailoperator --for=jsonpath='{.status.installPlanRef.name}'
+oc wait -n "istio-system" subscriptions/sailoperator --for=jsonpath='{.status.installPlanRef.name}' && ISTIO_PLAN=$(oc get -n "istio-system" subscriptions/sailoperator -o "jsonpath={.status.installPlanRef.name}") && oc wait -n "istio-system" InstallPlan/$ISTIO_PLAN --for=condition=Installed=True
 ```
-3. Save the name of the InstallPlan to bash variable "ISTIO_PLAN".
-```bash
-ISTIO_PLAN=$(oc get -n "istio-system" subscriptions/sailoperator -o "jsonpath={.status.installPlanRef.name}")
-```
-4. Wait for the installation to finish.
-```bash
-oc wait -n "istio-system" InstallPlan/$ISTIO_PLAN --for=condition=Installed=True
-```
-5. Create new Istio CR with name "defualt".
+3. Create new Istio CR with name "defualt".
 ```bash
 oc create -n "istio-system" -f - <<EOF
 apiVersion: operator.istio.io/v1alpha1
@@ -73,7 +65,7 @@ oc wait -n "istio-system" istio/default --for=condition=Ready=True
 ```
 7. Install additional CRD for Gateway API objects. For more information visit: https://gateway-api.sigs.k8s.io/guides/#installing-gateway-api
 ```bash
-oc apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.0.0/standard-install.yaml
+oc apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.1.0/standard-install.yaml
 ```
 
 ### Enable tracing for Istio
@@ -103,7 +95,7 @@ EOF
 
 In this step, the Kuadrant operator will be installed.
 
-0. Create a new project for OperatorGroup and where all cluster-wide operators should be installed.
+0. Create a new project for Kuadrant operators called `global-operators`
 ```bash
 oc new-project "global-operators"
 ```
@@ -119,7 +111,7 @@ spec:
   upgradeStrategy: Default
 EOF
 ```
-2. Create a new Kuadrant operator source to control Kuadrant version. You can choose image you want to use by editing following command:
+2. Create a CatalogSource to control deployed Kuadrant version by changing the `image` url. Available tags: https://quay.io/repository/kuadrant/kuadrant-operator-catalog?tab=tags
 ```bash
 oc create -n "openshift-marketplace" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -131,11 +123,11 @@ spec:
   sourceType: grpc
 EOF
 ```
-3. Wait for the catalog source to be ready.
+3. Wait for the CatalogSource to be ready.
 ```bash
 oc wait -n "openshift-marketplace" Catalogsource/kuadrant-upstream --for=jsonpath='{.status.connectionState.lastObservedState}'=READY
 ```
-4. Upload the Subscription object that will install the Kuadrant operator.
+4. Upload the Subscription object that will install the Kuadrant operator. Choose install channel depending on what version of catalog source you chosen before. `preview` for nightly builds and `stable` for release builds.
 ```bash
 oc create -n "global-operators" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -152,7 +144,7 @@ EOF
 ```
 5. Wait for the installation to be complete.
 ```bash
-oc wait -n "global-operators" subscriptions/kuadrant-operator --for=jsonpath='{.status.installPlanRef.name}' && KUADRANT_PLAN=$(oc get -n "global-operators" subscriptions/kuadrant-operator -o "jsonpath={.status.installPlanRef.name}") && oc wait -n "global-operators" InstallPlan/$KUADRANT_PLAN --for=condition=Installed=True
+oc wait -n "global-operators" subscriptions/kuadrant-operator --for=jsonpath='{.status.installPlanRef.name}' && KUADRANT_PLAN=$(oc get -n "global-operators" subscriptions/kuadrant-operator -o "jsonpath={.status.installPlanRef.name}") && oc wait -n "global-operators" InstallPlan/$KUADRANT_PLAN --for=condition=Installed=True --timeout=180s
 ```
 5. Create a new project for Kuadrant CR.
 ```bash
@@ -190,18 +182,22 @@ oc new-project "tools"
 2. Deploy the tools.
 ```bash
 oc apply -k overlays/kuadrant/ --namespace tools
-NAMESPACE=tools ./base/rhsso/deploy-rhsso.sh
 ```
 
+> [!IMPORTANT]
+> Due to bug https://github.com/3scale-qe/tools/issues/45 additional steps are needed.
+>
+> In Openshift UI Console go to `tools` project. Create a route to service `keycloak`. Access the newly created url in the route and log in the keycloak UI. (default user/pass is `admin`) Go to Configure / Realm settings and change the option _Require SSL_ to _None_. Finally press button "Save".
 
-## Step 4 Testuite run
+
+## Step 4 Testsuite run
 
 In this step, the Openshift namespaces will hold the object required for testing Kuadrant and run the testuiste.
 
 0. Create default projects where test objects are created.
 ```bash
-oc new-project "kuadrant"
-oc new-project "kuadrant2"
+oc new-project "kuadrant" && oc new-project "kuadrant2"
 ```
-1. Run `make test` in the root of testsuite repository.
-
+1. Finally run tests with `make` in the root of testsuite repository.
+   - Run `make test` to run all Kuadrant tests.
+   - Run `make authorino-standalone` to run Authorino tests without Kuadrant
