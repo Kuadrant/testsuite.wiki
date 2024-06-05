@@ -4,7 +4,7 @@ Requirements:
 | ------- | ------ |
 | OpenShift client | https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/ |
 | Kuadrant operator | Available in Openshift OperatorHub |
-| Sail operator (nigthly version 18.1.2024) | Available in Openshift OperatorHub |
+| Sail operator (3.0-dp1) | Available in Openshift OperatorHub |
 | Gateway API CRD | https://github.com/kubernetes-sigs/gateway-api/releases/ |
 | testsuite tools | https://github.com/3scale-qe/tools |
 
@@ -16,46 +16,38 @@ Use `oc` command to log in to target the Openshift cluster.
 
 ## Step 1 Istio deployment: Sail operator
 
-Due to a Sail operator being in heavy development with often changing API a specific version of Sail operator must be used (nightly version 18.1.2024). A manual approval strategy is needed to prevent automatic updates.
-
-
-0. Upload Subscription object which defines the Sail operator with a frozen version.
+0. Create a new project with the name "istio-system".
+```bash
+`oc new-project "istio-system"`
+```
+1. Upload Subscription object which will install Sail operator.
 ```bash
 oc create -n "openshift-operators" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
-  name: sailoperator
+  namespace: istio-system
 spec:
-  channel: 3.0-nightly
-  installPlanApproval: Manual
+  channel: 3.0-dp1
+  installPlanApproval: Automatic
   name: sailoperator
   source: community-operators
   sourceNamespace: openshift-marketplace
-  startingCSV: sailoperator.v3.0.0-nightly-2024-01-18
 EOF
 ```
-1. Wait for the subscription to create InstallPlan.
+2. Wait for the subscription to create InstallPlan.
 ```bash
-oc wait -n "openshift-operators" subscriptions/sailoperator --for=jsonpath='{.status.installPlanRef.name}'
+oc wait -n "istio-system" subscriptions/sailoperator --for=jsonpath='{.status.installPlanRef.name}'
 ```
-2. Save the name of the InstallPlan to bash variable "ISTIO_PLAN".
+3. Save the name of the InstallPlan to bash variable "ISTIO_PLAN".
 ```bash
-ISTIO_PLAN=$(oc get -n "openshift-operators" subscriptions/sailoperator -o "jsonpath={.status.installPlanRef.name}")
-```
-3. Approve the InstallPlan and install the Sail operator.
-```bash
-oc patch -n "openshift-operators" --type=json InstallPlan/$ISTIO_PLAN -p '[{"op": "replace", "path": "/spec/approved", "value": true}]'
+ISTIO_PLAN=$(oc get -n "istio-system" subscriptions/sailoperator -o "jsonpath={.status.installPlanRef.name}")
 ```
 4. Wait for the installation to finish.
 ```bash
-oc wait -n "openshift-operators" InstallPlan/$ISTIO_PLAN --for=condition=Installed=True
+oc wait -n "istio-system" InstallPlan/$ISTIO_PLAN --for=condition=Installed=True
 ```
-5. Create a new project with the name "istio-system".
-```bash
-`oc new-project "istio-system"`
-```
-6. Create new Istio CR with name "defualt".
+5. Create new Istio CR with name "defualt".
 ```bash
 oc create -n "istio-system" -f - <<EOF
 apiVersion: operator.istio.io/v1alpha1
@@ -67,7 +59,7 @@ spec:
     inactiveRevisionDeletionGracePeriodSeconds: 30
     type: InPlace
   namespace: istio-system
-  version: v1.20.1
+  version: v1.21.0
   values:
      pilot:
       autoscaleMin: 2
@@ -75,11 +67,11 @@ spec:
       hub: gcr.io/istio-release
 EOF
 ```
-7. Wait until the "default" istio is healthy.
+6. Wait until Istio CR is healthy.
 ```bash
 oc wait -n "istio-system" istio/default --for=condition=Ready=True
 ```
-8. Install additional CRD for Gateway API objects. For more information visit: https://gateway-api.sigs.k8s.io/guides/#installing-gateway-api
+7. Install additional CRD for Gateway API objects. For more information visit: https://gateway-api.sigs.k8s.io/guides/#installing-gateway-api
 ```bash
 oc apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.0.0/standard-install.yaml
 ```
