@@ -1,4 +1,4 @@
-Requirements:
+## Requirements
 
 | Command | Source |
 | ------- | ------ |
@@ -9,17 +9,26 @@ Requirements:
 | testsuite tools | https://github.com/3scale-qe/tools |
 
 
-## Step 0 Log in to the Openshift cluster and prepare working directory
+## Step 0 Log in to the Openshift cluster and create namespaces
 
-Use `oc` command to log in to target the Openshift cluster.
+0. Use `oc` command to log in to target the Openshift cluster.
+1. Create required namespaces for the deployment:
+   - `istio-system` this will hold Sail operator and Istio objects
+   - `kuadrant-system` this will hold Kuadrant operator and Kuadrant CR object
+   - `kuadrant` this will hold test objects
+   - `kuadrant2` this will hold additional test objects
+   - `tools` this will hold tools needed for testing
+```bash
+oc new-project "istio-system" &&\
+oc new-project "kuadrant-system" &&\
+oc new-project "kuadrant" &&\
+oc new-project "kuadrant2" &&\
+oc new-project "tools"
+```
 
 
 ## Step 1 Istio deployment: Sail operator
 
-0. Create a new project with the name "istio-system".
-```bash
-`oc new-project "istio-system"`
-```
 1. Upload Subscription object which will install Sail operator.
 ```bash
 oc create -n "openshift-operators" -f - <<EOF
@@ -95,23 +104,7 @@ EOF
 
 In this step, the Kuadrant operator will be installed.
 
-0. Create a new project for Kuadrant operators called `global-operators`
-```bash
-oc new-project "global-operators"
-```
-1. Create the OperatorGroup.
-```bash
-oc create -n "global-operators" -f - <<EOF
-apiVersion: operators.coreos.com/v1
-kind: OperatorGroup
-metadata:
-  name: global-operators
-  namespace: global-operators
-spec:
-  upgradeStrategy: Default
-EOF
-```
-2. Create a CatalogSource to control deployed Kuadrant version by changing the `image` url. Available tags: https://quay.io/repository/kuadrant/kuadrant-operator-catalog?tab=tags
+1. Create a CatalogSource to control deployed Kuadrant version by changing the `image` url. Available tags: https://quay.io/repository/kuadrant/kuadrant-operator-catalog?tab=tags
 ```bash
 oc create -n "openshift-marketplace" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -123,13 +116,13 @@ spec:
   sourceType: grpc
 EOF
 ```
-3. Wait for the CatalogSource to be ready.
+2. Wait for the CatalogSource to be ready.
 ```bash
 oc wait -n "openshift-marketplace" Catalogsource/kuadrant-upstream --for=jsonpath='{.status.connectionState.lastObservedState}'=READY
 ```
-4. Upload the Subscription object that will install the Kuadrant operator. Choose install channel depending on what version of catalog source you chosen before. `preview` for nightly builds and `stable` for release builds.
+3. Upload the Subscription object that will install the Kuadrant operator. Choose install channel depending on what version of catalog source you chosen before. `preview` for nightly builds and `stable` for release builds.
 ```bash
-oc create -n "global-operators" -f - <<EOF
+oc create -n "kuadrant-system" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
@@ -142,26 +135,21 @@ spec:
   sourceNamespace: openshift-marketplace
 EOF
 ```
-5. Wait for the installation to be complete.
+4. Wait for the installation to be complete.
 ```bash
-oc wait -n "global-operators" subscriptions/kuadrant-operator --for=jsonpath='{.status.installPlanRef.name}' && KUADRANT_PLAN=$(oc get -n "global-operators" subscriptions/kuadrant-operator -o "jsonpath={.status.installPlanRef.name}") && oc wait -n "global-operators" InstallPlan/$KUADRANT_PLAN --for=condition=Installed=True --timeout=180s
+oc wait -n "kuadrant-system" subscriptions/kuadrant-operator --for=jsonpath='{.status.installPlanRef.name}' && KUADRANT_PLAN=$(oc get -n "kuadrant-system" subscriptions/kuadrant-operator -o "jsonpath={.status.installPlanRef.name}") && oc wait -n "kuadrant-system" InstallPlan/$KUADRANT_PLAN --for=condition=Installed=True --timeout=180s
 ```
-5. Create a new project for Kuadrant CR.
-```bash
-oc new-project "kuadrant-system"
-```
-6. Deploy Kuadrant instance.
+5. Deploy Kuadrant instance.
 ```bash
 oc create -n "kuadrant-system" -f - <<EOF
 apiVersion: kuadrant.io/v1beta1
 kind: Kuadrant
 metadata:
   name: kuadrant-sample
-  namespace: kuadrant-system
 spec: {}
 EOF
 ```
-7. Wait until Kuadrant is ready.
+6. Wait until Kuadrant is ready.
 ```bash
 oc wait -n "kuadrant-system" kuadrant/kuadrant-sample --for=condition=Ready=True
 ```
@@ -175,11 +163,7 @@ In this step, the supporting software tools will be installed.
 ```bash
 git clone https://github.com/3scale-qe/tools /tmp/tools && cd /tmp/tools
 ```
-1. Create a project where tools will be deployed.
-```bash
-oc new-project "tools"
-```
-2. Deploy the tools.
+1. Deploy the tools.
 ```bash
 oc apply -k overlays/kuadrant/ --namespace tools
 ```
@@ -189,15 +173,69 @@ oc apply -k overlays/kuadrant/ --namespace tools
 >
 > In Openshift UI Console go to `tools` project. Create a route to service `keycloak`. Access the newly created url in the route and log in the keycloak UI. (default user/pass is `admin`) Go to Configure / Realm settings and change the option _Require SSL_ to _None_. Finally press button "Save".
 
+## Step 4 Cert-manager setup (Optional)
+Required for running DNSPolicy and TLSPolicy tests. More info for setting up the Letsecrypt Issuer: https://cert-manager.io/docs/configuration/acme/dns01/route53/
 
-## Step 4 Testsuite run
-
-In this step, the Openshift namespaces will hold the object required for testing Kuadrant and run the testuiste.
-
-0. Create default projects where test objects are created.
+1. Create self-signed ClusterIssuer.
 ```bash
-oc new-project "kuadrant" && oc new-project "kuadrant2"
+oc create -f - <<EOF
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-issuer
+spec:
+  selfSigned: {}
+EOF
 ```
-1. Finally run tests with `make` in the root of testsuite repository.
-   - Run `make test` to run all Kuadrant tests.
-   - Run `make authorino-standalone` to run Authorino tests without Kuadrant
+
+2. Create secret for DNS-01 verification for Letsencrypt issuer. You need to supply your secret key. 
+```bash
+oc create -n "kuadrant" -f - <<EOF
+﻿kind: Secret
+apiVersion: v1
+metadata:
+  name: aws-secret
+data:
+  awsSecretAccessKey: <SECRET>
+type: Opaque
+EOF
+```
+
+3. Fill required fields and create Letsecrypt Issuer.
+```bash
+oc create -n "kuadrant" -f - <<EOF
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-staging-issuer
+spec:
+  acme:
+    email: <ACCOUNT EMAIL>
+    preferredChain: ISRG Root X1
+    privateKeySecretRef:
+      name: letsencrypt-private-key
+    server: 'https://acme-staging-v02.api.letsencrypt.org/directory'
+    solvers:
+      - dns01:
+          route53:
+            accessKeyID: <ID>
+            hostedZoneID: <ID>
+            region: <REGION>
+            secretAccessKeySecretRef:
+              key: awsSecretAccessKey
+              name: aws-secret
+EOF
+```
+
+## Step 5 Managed zones (Optional)
+Required for running DNSPolicy and TLSPolicy tests.
+
+!TODO
+
+
+## Step 5 Testsuite run
+
+Finally run tests with `make` in the root of testsuite repository:
+
+- Run `make test` to run all Kuadrant tests.
+- Run `make authorino-standalone` to run Authorino tests without Kuadrant
