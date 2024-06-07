@@ -1,12 +1,21 @@
 ## Requirements
 
-| Command | Source |
+| Software | Source |
 | ------- | ------ |
+| OpenShift cluster* | https://docs.openshift.com/container-platform/4.14/installing/index.html |
 | OpenShift client | https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/ |
 | Kuadrant operator | Available in Openshift OperatorHub |
 | Sail operator (3.0-dp1) | Available in Openshift OperatorHub |
 | Gateway API CRD | https://github.com/kubernetes-sigs/gateway-api/releases/ |
 | testsuite tools | https://github.com/3scale-qe/tools |
+
+
+* Version 4.14+ with an admin account
+
+### Optional
+| Software | Source |
+| ------- | ------ |
+| AWS Route53 account | https://aws.amazon.com/route53/ |
 
 
 ## Step 0 Log in to the Openshift cluster and create namespaces
