@@ -38,6 +38,18 @@ oc new-project "tools"
 
 ## Step 1 Istio deployment: Sail operator
 
+0. Upload OperatorGroup.
+```bash
+oc create -n "istio-system" -f - <<EOF
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: istio-operator-group
+spec:
+  upgradeStrategy: Default
+EOF
+```
+
 1. Upload Subscription object which will install Sail operator.
 ```bash
 oc create -n "istio-system" -f - <<EOF
@@ -91,6 +103,18 @@ oc apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.
 
 In this step, the Kuadrant operator will be installed.
 
+0. Upload OperatorGroup.
+```bash
+oc create -n "kuadrant-system" -f - <<EOF
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: kuadrant-operator-group
+spec:
+  upgradeStrategy: Default
+EOF
+```
+
 1. Create a CatalogSource to control deployed Kuadrant version by changing the `image` url. Available tags: https://quay.io/repository/kuadrant/kuadrant-operator-catalog?tab=tags
 ```bash
 oc create -n "openshift-marketplace" -f - <<EOF
@@ -99,7 +123,7 @@ kind: CatalogSource
 metadata:
   name: kuadrant-upstream
 spec:
-  image: 'quay.io/kuadrant/kuadrant-operator-catalog:v0.7.1'
+  image: 'quay.io/kuadrant/kuadrant-operator-catalog:latest'
   sourceType: grpc
 EOF
 ```
@@ -107,7 +131,7 @@ EOF
 ```bash
 oc wait -n "openshift-marketplace" Catalogsource/kuadrant-upstream --for=jsonpath='{.status.connectionState.lastObservedState}'=READY
 ```
-3. Upload the Subscription object that will install the Kuadrant operator. Choose install channel depending on what version of catalog source you chosen before. `preview` for nightly builds and `stable` for release builds. The version also needs to be updated in `startingCSV`.
+3. Upload the Subscription object that will install the Kuadrant operator. Choose install channel depending on what version of catalog source you chosen before. `preview` for nightly builds and `stable` for release builds.
 ```bash
 oc create -n "kuadrant-system" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -115,12 +139,11 @@ kind: Subscription
 metadata:
   name: kuadrant-operator
 spec:
-  channel: stable
+  channel: preview
   installPlanApproval: Automatic
   name: kuadrant-operator
   source: kuadrant-upstream
   sourceNamespace: openshift-marketplace
-  startingCSV: kuadrant-operator.v0.7.1
 EOF
 ```
 4. Wait for the installation to be complete.
