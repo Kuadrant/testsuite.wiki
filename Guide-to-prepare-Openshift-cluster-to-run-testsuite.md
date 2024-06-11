@@ -260,6 +260,11 @@ spec:
 EOF
 ```
 
+4. Check the Issuer is ready.
+```bash
+oc wait -n kuadrant Issuer/letsencrypt-staging-issuer --for=condition=Ready
+```
+
 ## Step 5 Managed zones (Optional)
 Required for running DNSPolicy and TLSPolicy tests. For more info how to create ManagedZone: https://docs.kuadrant.io/dns-operator/docs/managedzone/
 
