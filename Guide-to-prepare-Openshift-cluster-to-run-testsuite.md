@@ -10,7 +10,7 @@
 | testsuite tools | https://github.com/3scale-qe/tools |
 
 
-* Version 4.14+ with an admin account
+\* Version 4.14+ with an admin account
 
 ### Optional
 | Software | Source |
@@ -40,17 +40,18 @@ oc new-project "tools"
 
 1. Upload Subscription object which will install Sail operator.
 ```bash
-oc create -n "openshift-operators" -f - <<EOF
+oc create -n "istio-system" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
-  namespace: istio-system
+  name: sailoperator
 spec:
   channel: 3.0-dp1
   installPlanApproval: Automatic
   name: sailoperator
   source: community-operators
   sourceNamespace: openshift-marketplace
+  startingCSV: sailoperator.v3.0.0-dp1
 EOF
 ```
 2. Wait for installation to finish.
@@ -73,7 +74,7 @@ spec:
   values:
      pilot:
       autoscaleMin: 2
-    global:
+     global:
       hub: gcr.io/istio-release
 EOF
 ```
@@ -84,29 +85,6 @@ oc wait -n "istio-system" istio/default --for=condition=Ready=True
 7. Install additional CRD for Gateway API objects. For more information visit: https://gateway-api.sigs.k8s.io/guides/#installing-gateway-api
 ```bash
 oc apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.1.0/standard-install.yaml
-```
-
-### Enable tracing for Istio
-
-1. Configure tracing for istio/default to use Jager.
-```bash
-oc patch -n istio-system istio/default --type=merge -p '{"spec": {"values": {"meshConfig":{"defaultConfig":{"tracing":{}},"enableTracing":true},"global":{"proxy":{"logLevel": "info"}}}}}'
-oc patch -n istio-system istio/default --type=json -p '[{"op": "add", "path": "/spec/values/meshConfig/extensionProviders/-", "value": {"name": "jaeger-otlp","opentelemetry":{"service":"jaeger-collector.tools.svc.cluster.local","port":4317}}}]'
-```
-2. Enable tracing.
-```bash
-oc apply -f - <<EOF
-apiVersion: telemetry.istio.io/v1alpha1
-kind: Telemetry
-metadata:
-  name: mesh-default
-  namespace: istio-system
-spec:
-  tracing:
-  - providers:
-    - name: jaeger-otlp
-    randomSamplingPercentage: 100
-EOF
 ```
 
 ## Step 2 Kuadrant deployment: OperatorGroup and Kuadrant operator
@@ -121,7 +99,7 @@ kind: CatalogSource
 metadata:
   name: kuadrant-upstream
 spec:
-  image: 'quay.io/kuadrant/kuadrant-operator-catalog:latest'
+  image: 'quay.io/kuadrant/kuadrant-operator-catalog:v0.7.1'
   sourceType: grpc
 EOF
 ```
@@ -129,7 +107,7 @@ EOF
 ```bash
 oc wait -n "openshift-marketplace" Catalogsource/kuadrant-upstream --for=jsonpath='{.status.connectionState.lastObservedState}'=READY
 ```
-3. Upload the Subscription object that will install the Kuadrant operator. Choose install channel depending on what version of catalog source you chosen before. `preview` for nightly builds and `stable` for release builds.
+3. Upload the Subscription object that will install the Kuadrant operator. Choose install channel depending on what version of catalog source you chosen before. `preview` for nightly builds and `stable` for release builds. The version also needs to be updated in `startingCSV`.
 ```bash
 oc create -n "kuadrant-system" -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
@@ -137,11 +115,12 @@ kind: Subscription
 metadata:
   name: kuadrant-operator
 spec:
-  channel: preview
+  channel: stable
   installPlanApproval: Automatic
   name: kuadrant-operator
   source: kuadrant-upstream
   sourceNamespace: openshift-marketplace
+  startingCSV: kuadrant-operator.v0.7.1
 EOF
 ```
 4. Wait for the installation to be complete.
@@ -181,6 +160,28 @@ oc apply -k overlays/kuadrant/ --namespace tools
 > Due to bug https://github.com/3scale-qe/tools/issues/45 additional steps are needed.
 >
 > In Openshift UI Console go to `tools` project. Create a route to service `keycloak`. Access the newly created url in the route and log in the keycloak UI. (default user/pass is `admin`) Go to Configure / Realm settings and change the option _Require SSL_ to _None_. Finally press button "Save".
+
+### Enable tracing for Istio
+
+1. Configure tracing for istio/default to use Jager.
+```bash
+oc patch -n istio-system istio/default --type=merge -p '{"spec": {"values": {"meshConfig":{"defaultConfig":{"tracing":{}},"enableTracing":true},"global":{"proxy":{"logLevel": "info"}}}}}' &&\
+oc patch -n istio-system istio/default --type=json -p '[{"op": "add", "path": "/spec/values/meshConfig/extensionProviders/-", "value": {"name": "jaeger-otlp","opentelemetry":{"service":"jaeger-collector.tools.svc.cluster.local","port":4317}}}]'
+```
+2. Enable tracing.
+```bash
+oc create -n "istio-system" -f - <<EOF
+apiVersion: telemetry.istio.io/v1alpha1
+kind: Telemetry
+metadata:
+  name: mesh-default
+spec:
+  tracing:
+  - providers:
+    - name: jaeger-otlp
+    randomSamplingPercentage: 100
+EOF
+```
 
 ## Step 4 Cert-manager setup (Optional)
 Required for running DNSPolicy and TLSPolicy tests. More info for setting up the Letsecrypt Issuer: https://cert-manager.io/docs/configuration/acme/dns01/route53/
