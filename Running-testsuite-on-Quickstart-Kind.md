@@ -25,8 +25,8 @@ kubectl create ns kuadrant2
 
 * Copy ManagedZone. Managed zone is bound to the specific namespace, so we need to copy it to the actual namespace we will use in tests
 ```bash
-kubectl get secret/aws-credentials --namespace=kuadrant-system -o yaml | sed 's/namespace: .*/namespace: kuadrant/' | kubectl apply -f -
-kubectl get managedzone/dev-mz --namespace=kuadrant-system -o yaml | sed 's/namespace: .*/namespace: kuadrant/' | kubectl apply -f -
+kubectl get secret/${KIND_CLUSTER_PREFIX}aws-credentials --namespace=kuadrant-system -o yaml | sed 's/namespace: .*/namespace: kuadrant/' | kubectl apply -f -
+kubectl get managedzone/${KIND_CLUSTER_PREFIX}dev-mz --namespace=kuadrant-system -o yaml | sed 's/namespace: .*/namespace: kuadrant/' | kubectl apply -f -
 ```
 * Run testsuite
 ```bash
@@ -39,3 +39,10 @@ sudo docker run \
     quay.io/kuadrant/testsuite:latest \
     kuadrant
 ```
+
+## Troubleshooting
+
+### Loadbalancer services in tools namespace not exposed
+
+If `service`s from `tools` namespace of `LoadBalancer` type are not properly exposed it might get fixed by changing the `.spec.addresses` in IPAddressPool CR in `metallb-system` namespace. If current value is e.g. `18.89.0.18/28` then change it to e.g. `18.89.5.0/28`:
+* `kubectl edit service <service-name> -n tools -oyaml`
