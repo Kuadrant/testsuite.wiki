@@ -46,3 +46,6 @@ sudo docker run \
 
 If `service`s from `tools` namespace of `LoadBalancer` type are not properly exposed it might get fixed by changing the `.spec.addresses` in IPAddressPool CR in `metallb-system` namespace. If current value is e.g. `18.89.0.18/28` then change it to e.g. `18.89.5.0/28`:
 * `kubectl edit service <service-name> -n tools -oyaml`
+
+Once done restart the controller pod in `metallb-system` namespace:
+* `kubectl delete pod controller-<some-hash> -n metallb-system`
