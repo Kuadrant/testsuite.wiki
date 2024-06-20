@@ -49,3 +49,7 @@ If `service`s from `tools` namespace of `LoadBalancer` type are not properly exp
 
 Once done restart the controller pod in `metallb-system` namespace:
 * `kubectl delete pod controller-<some-hash> -n metallb-system`
+
+### Both docker and podman binaries on PATH
+
+In case both `docker` and `podman` commands are available on PATH one can experience various issues when running the Single Cluster Quickstart. See https://github.com/Kuadrant/kuadrant-operator/issues/711 for details and workarounds.
