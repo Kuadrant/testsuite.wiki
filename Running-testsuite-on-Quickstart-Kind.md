@@ -33,7 +33,6 @@ kubectl get managedzone/${KIND_CLUSTER_PREFIX}dev-mz --namespace=kuadrant-system
 sudo docker run \
     --net=host \
     -v $HOME/.kube/config:/run/kubeconfig:z \
-    -e KUADRANT_DEFAULT_EXPOSER=kind \
     -e KUADRANT_CONTROL_PLANE__MANAGEDZONE=dev-mz \
     -e KUADRANT_CONTROL_PLANE__ISSUER__NAME=kuadrant-operator-glbc-ca \
     quay.io/kuadrant/testsuite:latest \
