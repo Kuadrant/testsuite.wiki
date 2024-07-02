@@ -179,11 +179,6 @@ git clone https://github.com/3scale-qe/tools /tmp/tools && cd /tmp/tools
 oc apply -k overlays/kuadrant/ --namespace tools
 ```
 
-> [!IMPORTANT]
-> Due to bug https://github.com/3scale-qe/tools/issues/45 additional steps are needed.
->
-> In Openshift UI Console go to `tools` project. Create a route to service `keycloak`. Access the newly created url in the route and log in the keycloak UI. (default user/pass is `admin`) Go to Configure / Realm settings and change the option _Require SSL_ to _None_. Finally press button "Save".
-
 ### Enable tracing for Istio
 
 1. Configure tracing for istio/default to use Jager.
