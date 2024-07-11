@@ -170,13 +170,9 @@ oc wait -n "kuadrant-system" kuadrant/kuadrant-sample --for=condition=Ready=True
 
 In this step, the supporting software tools will be installed. 
 
-0. Clone the Github repository and enter the cloned directory.
+0. Deploy the tools.
 ```bash
-git clone https://github.com/3scale-qe/tools /tmp/tools && cd /tmp/tools
-```
-1. Deploy the tools.
-```bash
-oc apply -k overlays/kuadrant/ --namespace tools
+oc apply -k https://github.com/3scale-qe/tools.git/overlays/kuadrant --namespace tools
 ```
 
 ### Enable tracing for Istio
