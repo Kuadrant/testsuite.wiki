@@ -6,6 +6,7 @@
 | OpenShift client | https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/ |
 | Kuadrant operator | Available in Openshift OperatorHub |
 | Sail operator (3.0-dp1) | Available in Openshift OperatorHub |
+| cert-manager (min. v1.12.1) | Available in Openshift OperatorHub |
 | Gateway API CRD | https://github.com/kubernetes-sigs/gateway-api/releases/ |
 | testsuite tools | https://github.com/3scale-qe/tools |
 
@@ -200,7 +201,30 @@ EOF
 ## Step 4 Cert-manager setup (Optional)
 Required for running DNSPolicy and TLSPolicy tests. More info for setting up the Letsecrypt Issuer: https://cert-manager.io/docs/configuration/acme/dns01/route53/
 
-1. Create self-signed ClusterIssuer.
+You can install either the community cert-manager (shown in this guide) or Red Hat cert-manager operator.
+
+1. Create Subscription that will install cert-manager.
+```bash
+oc create -n openshift-operators -f - <<EOF
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: cert-manager
+spec:
+  channel: stable
+  installPlanApproval: Automatic
+  name: cert-manager
+  source: community-operators
+  sourceNamespace: openshift-marketplace
+EOF
+```
+
+2. Wait until installation finishes:
+```bash
+oc wait -n "openshift-operators" subscriptions/cert-manager --for=jsonpath='{.status.installPlanRef.name}' && INSTALL_PLAN=$(oc get -n "openshift-operators" subscriptions/cert-manager -o "jsonpath={.status.installPlanRef.name}") && oc wait -n "openshift-operators" InstallPlan/$INSTALL_PLAN --for=condition=Installed=True
+```
+
+3. Create self-signed ClusterIssuer.
 ```bash
 oc create -f - <<EOF
 apiVersion: cert-manager.io/v1
@@ -212,7 +236,7 @@ spec:
 EOF
 ```
 
-2. Create secret for DNS-01 verification for Letsencrypt issuer. You need to supply your secret key. 
+4. Create secret for DNS-01 verification for Letsencrypt issuer. You need to supply your secret key. 
 ```bash
 oc create -n "kuadrant" -f - <<EOF
 ﻿kind: Secret
@@ -225,7 +249,7 @@ type: Opaque
 EOF
 ```
 
-3. Fill required fields and create Letsecrypt Issuer.
+5. Fill required fields and create Letsecrypt Issuer.
 ```bash
 oc create -n "kuadrant" -f - <<EOF
 apiVersion: cert-manager.io/v1
@@ -251,7 +275,7 @@ spec:
 EOF
 ```
 
-4. Check the Issuer is ready.
+6. Check the Issuer is ready.
 ```bash
 oc wait -n kuadrant Issuer/letsencrypt-staging-issuer --for=condition=Ready
 ```
