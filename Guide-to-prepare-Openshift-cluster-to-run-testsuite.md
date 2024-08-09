@@ -290,7 +290,7 @@ oc create -n "kuadrant" -f - <<EOF
 apiVersion: v1
 metadata:
   name: mgc-aws-credentials
-data:
+stringData:
   AWS_ACCESS_KEY_ID: <ID>
   AWS_REGION: <REGION>
   AWS_SECRET_ACCESS_KEY: <KEY>
@@ -311,7 +311,6 @@ spec:
     name: mgc-aws-credentials
   domainName: <DOMAIN>
   id: <ID>
-
 EOF
 ```
 
