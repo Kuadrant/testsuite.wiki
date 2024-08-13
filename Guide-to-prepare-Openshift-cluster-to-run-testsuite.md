@@ -201,7 +201,7 @@ EOF
 ## Step 4 Cert-manager setup (Optional)
 Required for running DNSPolicy and TLSPolicy tests. More info for setting up the Letsecrypt Issuer: https://cert-manager.io/docs/configuration/acme/dns01/route53/
 
-You can install either the community cert-manager (shown in this guide) or Red Hat cert-manager operator.
+You can install either the community cert-manager (shown in this guide, cluster-scoped) or Red Hat cert-manager operator (it is namespace-scoped so both OperatorGroup and Subscription resources need to be created (or use Operator Hub UI). Install it into "kuadrant" namespace).
 
 1. Create Subscription that will install cert-manager.
 ```bash
@@ -278,6 +278,11 @@ EOF
 6. Check the Issuer is ready.
 ```bash
 oc wait -n kuadrant Issuer/letsencrypt-staging-issuer --for=condition=Ready
+```
+
+7. Restart Kuadrant Operator
+```bash
+oc delete pod $(oc get pod -n kuadrant-system | grep kuadrant-operator | awk '{print $1}') -n kuadrant-system
 ```
 
 ## Step 5 Managed zones (Optional)
