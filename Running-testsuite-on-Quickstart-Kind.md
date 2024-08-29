@@ -23,19 +23,24 @@ kubectl create ns kuadrant
 kubectl create ns kuadrant2
 ```
 
-* Copy ManagedZone. Managed zone is bound to the specific namespace, so we need to copy it to the actual namespace we will use in tests
+* Copy DNS provider secret, we need it for tests in `kuadrant` namespace.
 ```bash
 kubectl get secret/${KIND_CLUSTER_PREFIX}aws-credentials --namespace=kuadrant-system -o yaml | sed 's/namespace: .*/namespace: kuadrant/' | kubectl apply -f -
-kubectl get managedzone/${KIND_CLUSTER_PREFIX}dev-mz --namespace=kuadrant-system -o yaml | sed 's/namespace: .*/namespace: kuadrant/' | kubectl apply -f -
 ```
+
+* Add annotation for base_domain to the secret:
+```bash
+kubectl patch -n kuadrant secret/aws-credentials -p "{\"metadata\": {\"annotations\": {\"base_domain\": \"$KUADRANT_ZONE_ROOT_DOMAIN\" }}}"
+```
+
 * Run testsuite
 ```bash
 sudo docker run \
     --net=host \
     -v $HOME/.kube/config:/run/kubeconfig:z \
-    -e KUADRANT_CONTROL_PLANE__MANAGEDZONE=dev-mz \
+    -e KUADRANT_CONTROL_PLANE__PROVIDER_SECRET=aws-credentials \
     -e KUADRANT_CONTROL_PLANE__ISSUER__NAME=kuadrant-operator-glbc-ca \
-    quay.io/kuadrant/testsuite:latest \
+    quay.io/kuadrant/testsuite:unstable \
     kuadrant
 ```
 
@@ -44,7 +49,7 @@ sudo docker run \
 ### Loadbalancer services in tools namespace not exposed
 
 If `service`s from `tools` namespace of `LoadBalancer` type are not properly exposed it might get fixed by changing the `.spec.addresses` in IPAddressPool CR in `metallb-system` namespace. If current value is e.g. `18.89.0.18/28` then change it to e.g. `18.89.5.0/28`:
-* `kubectl edit service <service-name> -n tools -oyaml`
+* `kubectl edit IPAddressPool -n metallb-system`
 
 Once done restart the controller pod in `metallb-system` namespace:
 * `kubectl delete pod controller-<some-hash> -n metallb-system`
