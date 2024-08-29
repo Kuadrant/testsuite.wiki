@@ -285,43 +285,24 @@ oc wait -n kuadrant Issuer/letsencrypt-staging-issuer --for=condition=Ready
 oc delete pod $(oc get pod -n kuadrant-system | grep kuadrant-operator | awk '{print $1}') -n kuadrant-system
 ```
 
-## Step 5 Managed zones (Optional)
-Required for running DNSPolicy and TLSPolicy tests. For more info how to create ManagedZone: https://docs.kuadrant.io/dns-operator/docs/managedzone/
+## Step 5 DNS provider secret (Optional)
+Required for running DNSPolicy and TLSPolicy tests.
 
-1. Create AWS key. You need to supply your secret key, id, and region.
+1. Create AWS key with "base_domain" annotation. You need to supply your secret key, id, and region.
 ```bash
 oc create -n "kuadrant" -f - <<EOF
 ﻿kind: Secret
 apiVersion: v1
 metadata:
-  name: mgc-aws-credentials
+  name: aws-credentials
+  annotations:
+    base_domain: example.com
 stringData:
   AWS_ACCESS_KEY_ID: <ID>
   AWS_REGION: <REGION>
   AWS_SECRET_ACCESS_KEY: <KEY>
 type: kuadrant.io/aws
 EOF
-```
-
-2. Fill required fields and create ManagedZone.
-```bash
-oc create -n "kuadrant" -f - <<EOF
-﻿apiVersion: kuadrant.io/v1alpha1
-kind: ManagedZone
-metadata:
-  name: aws-mz
-spec:
-  description: Dev Managed Zone
-  dnsProviderSecretRef:
-    name: mgc-aws-credentials
-  domainName: <DOMAIN>
-  id: <ID>
-EOF
-```
-
-3. Check the ManagedZone is ready.
-```bash
-oc wait -n kuadrant ManagedZone/aws-mz --for=condition=Ready
 ```
 
 ## Step 6 Testsuite run
